@@ -263,6 +263,4 @@ curl -X POST http://localhost:5000/api/predict \
 
 ---
 
-## 💼 LinkedIn Description
 
-> Built a production-ready full-stack ML platform for explainable driver risk prediction, combining XGBoost (AUC=0.97), Neural Networks (MLP 128→64→32), and SHAP explainability for per-prediction feature attribution. Features Monte Carlo simulation (1,000 runs) for uncertainty quantification, Dijkstra-based route optimization under dynamic weather/traffic conditions, and a real-time Flask dashboard with 13 interactive Chart.js visualizations, dark/light mode, live clock, and persistent SQLite storage. Deployed on Render.com with worldwide access. Tech: Python · XGBoost · Scikit-learn · SHAP · Flask · SQLite · Chart.js
