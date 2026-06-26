@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: driver-risk-platform
+    runtime: python
+    buildCommand: pip install -r requirements.txt && python setup.py
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --timeout 180
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.0
+    disk:
+      name: data
+      mountPath: /home/claude/driver_risk_app/data
+      sizeGB: 1

@@ -1,0 +1,1834 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Driver Risk Intelligence Platform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+<style>
+/* ══ DESIGN TOKENS ═══════════════════════════════════════════════ */
+:root {
+  --font-main: 'Inter', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  --radius: 12px;
+  --radius-sm: 8px;
+  --transition: 0.25s cubic-bezier(.4,0,.2,1);
+
+  /* Dark theme (default) */
+  --bg-base: #0a0c10;
+  --bg-surface: #12161e;
+  --bg-card: #181d28;
+  --bg-input: #1e2535;
+  --border: #252d3d;
+  --border-subtle: #1a2030;
+  --text-primary: #e8edf5;
+  --text-secondary: #8b98b0;
+  --text-muted: #4a5568;
+  --accent-blue: #3b82f6;
+  --accent-cyan: #06b6d4;
+  --accent-green: #10b981;
+  --accent-yellow: #f59e0b;
+  --accent-red: #ef4444;
+  --accent-purple: #8b5cf6;
+  --accent-orange: #f97316;
+  --risk-low: #10b981;
+  --risk-medium: #f59e0b;
+  --risk-high: #ef4444;
+  --glow-blue: rgba(59,130,246,0.15);
+  --glow-red: rgba(239,68,68,0.15);
+  --glow-green: rgba(16,185,129,0.15);
+  --sidebar-w: 240px;
+}
+
+[data-theme="light"] {
+  --bg-base: #f0f4f8;
+  --bg-surface: #ffffff;
+  --bg-card: #ffffff;
+  --bg-input: #f1f5f9;
+  --border: #e2e8f0;
+  --border-subtle: #f1f5f9;
+  --text-primary: #1a202c;
+  --text-secondary: #4a5568;
+  --text-muted: #a0aec0;
+  --glow-blue: rgba(59,130,246,0.08);
+  --glow-red: rgba(239,68,68,0.08);
+  --glow-green: rgba(16,185,129,0.08);
+}
+
+/* ══ RESET & BASE ════════════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: var(--font-main);
+  background: var(--bg-base);
+  color: var(--text-primary);
+  display: flex;
+  min-height: 100vh;
+  overflow-x: hidden;
+  transition: background var(--transition), color var(--transition);
+}
+
+/* ══ SIDEBAR ═════════════════════════════════════════════════════ */
+.sidebar {
+  width: var(--sidebar-w);
+  background: var(--bg-surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  top: 0; left: 0; bottom: 0;
+  z-index: 100;
+  transition: transform var(--transition);
+}
+
+.sidebar-logo {
+  padding: 20px 18px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.logo-mark {
+  display: flex; align-items: center; gap: 10px;
+}
+
+.logo-icon {
+  width: 36px; height: 36px;
+  background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px;
+}
+
+.logo-text { font-size: 13px; font-weight: 700; line-height: 1.2; }
+.logo-sub { font-size: 10px; color: var(--text-muted); font-weight: 400; letter-spacing: 0.5px; }
+
+.sidebar-nav { padding: 12px 8px; flex: 1; overflow-y: auto; }
+
+.nav-section-label {
+  font-size: 9px; font-weight: 700; letter-spacing: 1.5px;
+  color: var(--text-muted); padding: 12px 10px 6px;
+  text-transform: uppercase;
+}
+
+.nav-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 12px; border-radius: var(--radius-sm);
+  cursor: pointer; font-size: 13px; font-weight: 500;
+  color: var(--text-secondary);
+  transition: all var(--transition);
+  margin-bottom: 2px;
+}
+
+.nav-item:hover { background: var(--bg-card); color: var(--text-primary); }
+.nav-item.active { background: var(--glow-blue); color: var(--accent-blue); }
+.nav-item .nav-icon { font-size: 16px; width: 20px; text-align: center; }
+
+.sidebar-footer {
+  padding: 14px;
+  border-top: 1px solid var(--border);
+  display: flex; align-items: center; gap: 10px;
+}
+
+.status-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--accent-green);
+  box-shadow: 0 0 6px var(--accent-green);
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; } 50% { opacity: 0.4; }
+}
+
+.status-text { font-size: 11px; color: var(--text-muted); }
+
+/* ══ MAIN CONTENT ════════════════════════════════════════════════ */
+.main {
+  margin-left: var(--sidebar-w);
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+/* ══ TOPBAR ══════════════════════════════════════════════════════ */
+.topbar {
+  height: 60px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center;
+  padding: 0 24px;
+  gap: 16px;
+  position: sticky; top: 0; z-index: 90;
+}
+
+.topbar-title {
+  font-size: 15px; font-weight: 600; flex: 1;
+}
+
+.topbar-subtitle { font-size: 11px; color: var(--text-muted); font-weight: 400; }
+
+.live-clock {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--accent-cyan);
+  background: var(--bg-card);
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  letter-spacing: 1px;
+  min-width: 160px; text-align: center;
+}
+
+.theme-toggle {
+  width: 38px; height: 38px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  cursor: pointer; font-size: 18px;
+  display: flex; align-items: center; justify-content: center;
+  transition: all var(--transition);
+  color: var(--text-secondary);
+}
+
+.theme-toggle:hover { border-color: var(--accent-blue); color: var(--accent-blue); }
+
+.refresh-btn {
+  display: flex; align-items: center; gap: 6px;
+  padding: 8px 14px; border-radius: var(--radius-sm);
+  border: 1px solid var(--accent-blue);
+  background: var(--glow-blue);
+  color: var(--accent-blue);
+  font-size: 12px; font-weight: 600;
+  cursor: pointer; transition: all var(--transition);
+}
+
+.refresh-btn:hover { background: var(--accent-blue); color: white; }
+
+/* ══ CONTENT AREA ════════════════════════════════════════════════ */
+.content { padding: 24px; }
+
+/* ══ TAB SYSTEM ══════════════════════════════════════════════════ */
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+/* ══ KPI GRID ════════════════════════════════════════════════════ */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px; margin-bottom: 24px;
+}
+
+.kpi-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px;
+  position: relative; overflow: hidden;
+  transition: all var(--transition);
+}
+
+.kpi-card:hover { border-color: var(--accent-blue); transform: translateY(-2px); }
+
+.kpi-accent {
+  position: absolute; top: 0; left: 0; right: 0; height: 3px;
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+
+.kpi-label { font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px; }
+.kpi-value { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; margin-bottom: 6px; }
+.kpi-sub { font-size: 11px; color: var(--text-secondary); }
+.kpi-icon { position: absolute; right: 16px; top: 18px; font-size: 28px; opacity: 0.15; }
+
+/* ══ CHART GRID ══════════════════════════════════════════════════ */
+.chart-grid {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.chart-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  transition: border-color var(--transition);
+}
+
+.chart-card:hover { border-color: var(--border-subtle); }
+
+.chart-card.col-6 { grid-column: span 6; }
+.chart-card.col-4 { grid-column: span 4; }
+.chart-card.col-8 { grid-column: span 8; }
+.chart-card.col-12 { grid-column: span 12; }
+.chart-card.col-3 { grid-column: span 3; }
+
+.chart-header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.chart-title {
+  font-size: 13px; font-weight: 700; color: var(--text-primary);
+  display: flex; align-items: center; gap: 8px;
+}
+
+.chart-badge {
+  font-size: 10px; padding: 2px 8px;
+  border-radius: 20px; font-weight: 600;
+}
+
+.badge-blue { background: var(--glow-blue); color: var(--accent-blue); }
+.badge-green { background: var(--glow-green); color: var(--accent-green); }
+.badge-red { background: var(--glow-red); color: var(--accent-red); }
+
+.chart-canvas-wrap { position: relative; }
+
+/* ══ PREDICT PANEL ═══════════════════════════════════════════════ */
+.predict-layout {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 20px;
+}
+
+.form-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+}
+
+.form-group { display: flex; flex-direction: column; gap: 5px; }
+
+.form-label {
+  font-size: 11px; font-weight: 600; color: var(--text-secondary);
+  text-transform: uppercase; letter-spacing: 0.5px;
+}
+
+.form-input, .form-select {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 9px 12px;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-family: var(--font-main);
+  transition: border-color var(--transition);
+  width: 100%;
+}
+
+.form-input:focus, .form-select:focus {
+  outline: none; border-color: var(--accent-blue);
+  box-shadow: 0 0 0 3px var(--glow-blue);
+}
+
+.range-wrap { display: flex; align-items: center; gap: 10px; }
+
+.range-wrap input[type="range"] {
+  flex: 1; accent-color: var(--accent-blue); height: 4px;
+}
+
+.range-val {
+  font-family: var(--font-mono);
+  font-size: 12px; color: var(--accent-cyan);
+  min-width: 36px; text-align: right;
+}
+
+.predict-btn {
+  width: 100%; padding: 13px;
+  background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+  color: white; font-size: 14px; font-weight: 700;
+  border: none; border-radius: var(--radius);
+  cursor: pointer; margin-top: 16px;
+  transition: all var(--transition); letter-spacing: 0.5px;
+}
+
+.predict-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(59,130,246,0.3); }
+.predict-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+/* ── Result Panel ─── */
+.result-placeholder {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  height: 400px; color: var(--text-muted); gap: 12px;
+  border: 2px dashed var(--border); border-radius: var(--radius);
+}
+
+.result-placeholder .icon { font-size: 48px; opacity: 0.3; }
+
+.risk-meter {
+  text-align: center; padding: 24px; background: var(--bg-surface);
+  border-radius: var(--radius); border: 1px solid var(--border); margin-bottom: 16px;
+}
+
+.risk-gauge-wrap { position: relative; width: 180px; height: 180px; margin: 0 auto 16px; }
+
+.risk-score-label { font-size: 36px; font-weight: 800; }
+.risk-level-badge {
+  display: inline-block; padding: 4px 16px;
+  border-radius: 20px; font-size: 13px; font-weight: 700; margin-top: 8px;
+}
+
+.level-low { background: var(--glow-green); color: var(--accent-green); }
+.level-medium { background: rgba(245,158,11,0.15); color: var(--accent-yellow); }
+.level-high { background: var(--glow-red); color: var(--accent-red); }
+
+/* SHAP bars */
+.shap-list { display: flex; flex-direction: column; gap: 8px; }
+
+.shap-item {
+  display: grid; grid-template-columns: 120px 1fr 60px; gap: 8px; align-items: center;
+  font-size: 12px;
+}
+
+.shap-feat { color: var(--text-secondary); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.shap-bar-track {
+  background: var(--bg-input); border-radius: 4px; height: 8px; overflow: hidden;
+}
+
+.shap-bar { height: 100%; border-radius: 4px; transition: width 0.8s ease; }
+
+.shap-val { font-family: var(--font-mono); font-size: 11px; text-align: right; }
+
+/* Recommendations */
+.rec-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+
+.rec-item {
+  background: var(--bg-surface); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); padding: 10px 14px;
+  font-size: 12px; color: var(--text-secondary); line-height: 1.4;
+}
+
+/* ══ ROUTE PANEL ═════════════════════════════════════════════════ */
+.route-layout { display: grid; grid-template-columns: 300px 1fr; gap: 20px; }
+
+.route-map-canvas {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius); min-height: 420px; position: relative;
+  overflow: hidden;
+}
+
+#routeCanvas { width: 100%; height: 100%; }
+
+.route-comparison {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px;
+}
+
+.route-card {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px;
+}
+
+.route-card.safe { border-color: var(--accent-green); }
+.route-card.fast { border-color: var(--accent-blue); }
+
+.route-card-title {
+  font-size: 12px; font-weight: 700; margin-bottom: 12px;
+  display: flex; align-items: center; gap: 8px;
+}
+
+.route-stat { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 6px; }
+.route-stat-label { color: var(--text-muted); }
+.route-stat-val { font-weight: 600; font-family: var(--font-mono); }
+
+.route-path { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
+
+.path-node {
+  background: var(--bg-input); border: 1px solid var(--border);
+  border-radius: 20px; padding: 2px 10px;
+  font-size: 10px; font-weight: 600;
+}
+
+/* ══ TABLE ════════════════════════════════════════════════════════ */
+.data-table-wrap { overflow-x: auto; }
+
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+
+th {
+  background: var(--bg-surface); color: var(--text-muted);
+  padding: 10px 12px; text-align: left; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.5px; font-size: 10px;
+  border-bottom: 1px solid var(--border);
+  position: sticky; top: 0;
+}
+
+td {
+  padding: 10px 12px; border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+tr:hover td { background: var(--bg-surface); }
+
+.badge {
+  display: inline-block; padding: 2px 8px;
+  border-radius: 20px; font-size: 10px; font-weight: 700;
+}
+
+.badge-risk-low { background: var(--glow-green); color: var(--accent-green); }
+.badge-risk-med { background: rgba(245,158,11,0.12); color: var(--accent-yellow); }
+.badge-risk-high { background: var(--glow-red); color: var(--accent-red); }
+
+/* ══ MC SIMULATION PANEL ═════════════════════════════════════════ */
+.mc-stats-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px;
+}
+
+.mc-stat {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); padding: 14px;
+  text-align: center;
+}
+
+.mc-stat-val { font-size: 24px; font-weight: 800; font-family: var(--font-mono); }
+.mc-stat-label { font-size: 10px; color: var(--text-muted); margin-top: 4px; }
+
+/* ══ SCROLLBAR ════════════════════════════════════════════════════ */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+/* ══ LOADING ══════════════════════════════════════════════════════ */
+.loader {
+  display: inline-block; width: 16px; height: 16px;
+  border: 2px solid var(--border); border-top-color: var(--accent-blue);
+  border-radius: 50%; animation: spin 0.6s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.loading-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,0.6); backdrop-filter: blur(4px);
+  z-index: 999; align-items: center; justify-content: center;
+  flex-direction: column; gap: 12px;
+}
+
+.loading-overlay.show { display: flex; }
+.loading-text { color: white; font-size: 14px; }
+
+/* ══ RESPONSIVE ══════════════════════════════════════════════════ */
+@media (max-width: 1200px) {
+  .chart-card.col-6, .chart-card.col-4, .chart-card.col-3 { grid-column: span 6; }
+  .chart-card.col-8 { grid-column: span 12; }
+}
+
+@media (max-width: 900px) {
+  :root { --sidebar-w: 60px; }
+  .nav-item span { display: none; }
+  .logo-text, .logo-sub, .status-text { display: none; }
+  .sidebar-footer { justify-content: center; }
+  .nav-section-label { display: none; }
+  .chart-card { grid-column: span 12 !important; }
+  .predict-layout, .route-layout { grid-template-columns: 1fr; }
+  .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+.section-title {
+  font-size: 12px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 1px; color: var(--text-muted); margin-bottom: 16px;
+  display: flex; align-items: center; gap: 8px;
+}
+
+.section-title::after {
+  content: ''; flex: 1; height: 1px; background: var(--border);
+}
+
+.metric-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 8px 0; border-bottom: 1px solid var(--border-subtle);
+  font-size: 12px;
+}
+
+.metric-row:last-child { border-bottom: none; }
+.metric-key { color: var(--text-muted); }
+.metric-val { font-weight: 700; font-family: var(--font-mono); }
+</style>
+</head>
+<body>
+
+<!-- ── Loading Overlay ─────────────────────────────────────────── -->
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="loader" style="width:36px;height:36px;border-width:3px"></div>
+  <div class="loading-text">Processing prediction...</div>
+</div>
+
+<!-- ── Sidebar ─────────────────────────────────────────────────── -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-mark">
+      <div class="logo-icon">🚗</div>
+      <div>
+        <div class="logo-text">RiskDrive AI</div>
+        <div class="logo-sub">Intelligence Platform</div>
+      </div>
+    </div>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-section-label">Analytics</div>
+    <div class="nav-item active" onclick="switchTab('overview')">
+      <span class="nav-icon">📊</span><span>Overview</span>
+    </div>
+    <div class="nav-item" onclick="switchTab('predict')">
+      <span class="nav-icon">🔮</span><span>Predict Risk</span>
+    </div>
+    <div class="nav-item" onclick="switchTab('explainability')">
+      <span class="nav-icon">🧠</span><span>Explainability</span>
+    </div>
+    <div class="nav-item" onclick="switchTab('simulation')">
+      <span class="nav-icon">⚡</span><span>Simulation</span>
+    </div>
+    <div class="nav-section-label">Operations</div>
+    <div class="nav-item" onclick="switchTab('routes')">
+      <span class="nav-icon">🗺️</span><span>Route Optimizer</span>
+    </div>
+    <div class="nav-item" onclick="switchTab('drivers')">
+      <span class="nav-icon">👥</span><span>Driver Analysis</span>
+    </div>
+    <div class="nav-section-label">System</div>
+    <div class="nav-item" onclick="switchTab('models')">
+      <span class="nav-icon">🤖</span><span>Model Metrics</span>
+    </div>
+    <div class="nav-item" onclick="switchTab('history')">
+      <span class="nav-icon">📋</span><span>Prediction Log</span>
+    </div>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="status-dot"></div>
+    <div class="status-text">System Online</div>
+  </div>
+</aside>
+
+<!-- ── Main Content ────────────────────────────────────────────── -->
+<main class="main">
+
+  <!-- Topbar -->
+  <div class="topbar">
+    <div style="flex:1">
+      <div class="topbar-title" id="pageTitle">Dashboard Overview</div>
+      <div class="topbar-subtitle">Explainable Driver Risk Prediction & Route Optimization</div>
+    </div>
+    <div class="live-clock" id="liveClock">--:--:-- --</div>
+    <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" title="Toggle theme">🌙</button>
+    <button class="refresh-btn" onclick="loadDashboard()">
+      <span id="refreshIcon">↻</span> Refresh
+    </button>
+  </div>
+
+  <div class="content">
+
+    <!-- ═══ TAB: OVERVIEW ══════════════════════════════════════ -->
+    <div class="tab-panel active" id="tab-overview">
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-accent" style="background: linear-gradient(90deg, var(--accent-blue), var(--accent-cyan))"></div>
+          <div class="kpi-icon">🚗</div>
+          <div class="kpi-label">Total Sessions</div>
+          <div class="kpi-value" id="kpiTotal" style="color:var(--accent-blue)">—</div>
+          <div class="kpi-sub">Analyzed trips</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-accent" style="background: linear-gradient(90deg, var(--accent-yellow), var(--accent-orange))"></div>
+          <div class="kpi-icon">⚠️</div>
+          <div class="kpi-label">Avg Risk Score</div>
+          <div class="kpi-value" id="kpiAvgRisk" style="color:var(--accent-yellow)">—</div>
+          <div class="kpi-sub">0–1 scale</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-accent" style="background: linear-gradient(90deg, var(--accent-red), var(--accent-orange))"></div>
+          <div class="kpi-icon">🔴</div>
+          <div class="kpi-label">High Risk Sessions</div>
+          <div class="kpi-value" id="kpiHighRisk" style="color:var(--accent-red)">—</div>
+          <div class="kpi-sub">Risk &gt; 0.6</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-accent" style="background: linear-gradient(90deg, var(--accent-red), var(--accent-purple))"></div>
+          <div class="kpi-icon">💥</div>
+          <div class="kpi-label">Incident Rate</div>
+          <div class="kpi-value" id="kpiIncidentRate" style="color:var(--accent-red)">—</div>
+          <div class="kpi-sub">% sessions with incident</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-accent" style="background: linear-gradient(90deg, var(--accent-green), var(--accent-cyan))"></div>
+          <div class="kpi-icon">🛡️</div>
+          <div class="kpi-label">Safe Sessions</div>
+          <div class="kpi-value" id="kpiSafe" style="color:var(--accent-green)">—</div>
+          <div class="kpi-sub">Risk &lt; 0.35</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-accent" style="background: linear-gradient(90deg, var(--accent-purple), var(--accent-blue))"></div>
+          <div class="kpi-icon">🧠</div>
+          <div class="kpi-label">Model AUC</div>
+          <div class="kpi-value" id="kpiAuc" style="color:var(--accent-purple)">—</div>
+          <div class="kpi-sub">XGBoost classifier</div>
+        </div>
+      </div>
+
+      <div class="chart-grid">
+        <div class="chart-card col-4">
+          <div class="chart-header">
+            <div class="chart-title">🎯 Risk Distribution <span class="chart-badge badge-blue">3-class</span></div>
+          </div>
+          <div class="chart-canvas-wrap"><canvas id="chartRiskDist" height="220"></canvas></div>
+        </div>
+        <div class="chart-card col-4">
+          <div class="chart-header">
+            <div class="chart-title">🚗 Vehicle Type Risk <span class="chart-badge badge-red">avg score</span></div>
+          </div>
+          <div class="chart-canvas-wrap"><canvas id="chartVehicle" height="220"></canvas></div>
+        </div>
+        <div class="chart-card col-4">
+          <div class="chart-header">
+            <div class="chart-title">🌦️ Weather Impact <span class="chart-badge badge-blue">conditions</span></div>
+          </div>
+          <div class="chart-canvas-wrap"><canvas id="chartWeather" height="220"></canvas></div>
+        </div>
+        <div class="chart-card col-6">
+          <div class="chart-header">
+            <div class="chart-title">🕐 Time of Day Risk <span class="chart-badge badge-blue">pattern</span></div>
+          </div>
+          <div class="chart-canvas-wrap"><canvas id="chartTime" height="200"></canvas></div>
+        </div>
+        <div class="chart-card col-6">
+          <div class="chart-header">
+            <div class="chart-title">🏎️ Speed vs Risk <span class="chart-badge badge-red">correlation</span></div>
+          </div>
+          <div class="chart-canvas-wrap"><canvas id="chartSpeed" height="200"></canvas></div>
+        </div>
+        <div class="chart-card col-6">
+          <div class="chart-header">
+            <div class="chart-title">🛣️ Road Type Analysis <span class="chart-badge badge-green">avg risk</span></div>
+          </div>
+          <div class="chart-canvas-wrap"><canvas id="chartRoad" height="200"></canvas></div>
+        </div>
+        <div class="chart-card col-6">
+          <div class="chart-header">
+            <div class="chart-title">👥 Top Risky Drivers <span class="chart-badge badge-red">ranked</span></div>
+          </div>
+          <div class="chart-canvas-wrap"><canvas id="chartDrivers" height="200"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ TAB: PREDICT ══════════════════════════════════════ -->
+    <div class="tab-panel" id="tab-predict">
+      <div class="predict-layout">
+        <!-- Input Form -->
+        <div class="chart-card" style="grid-column:unset">
+          <div class="section-title">🔮 Driver & Trip Parameters</div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label">Vehicle Type</label>
+              <select class="form-select" id="p_vehicle">
+                <option>Taxi</option><option>Tuk-Tuk</option><option>Van</option><option>Bike</option><option>Car</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Weather</label>
+              <select class="form-select" id="p_weather">
+                <option>Clear</option><option>Cloudy</option><option>Rainy</option><option>Foggy</option><option>Stormy</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Time of Day</label>
+              <select class="form-select" id="p_time">
+                <option>Morning</option><option>Afternoon</option><option>Evening</option><option>Night</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Road Type</label>
+              <select class="form-select" id="p_road">
+                <option>Urban</option><option>Highway</option><option>Rural</option><option>Mountain</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Driver Age</label>
+              <div class="range-wrap">
+                <input type="range" id="p_age" min="18" max="70" value="35" oninput="syncVal('p_age','p_age_v')">
+                <span class="range-val" id="p_age_v">35</span>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Experience (yrs)</label>
+              <div class="range-wrap">
+                <input type="range" id="p_exp" min="0" max="40" value="5" oninput="syncVal('p_exp','p_exp_v')">
+                <span class="range-val" id="p_exp_v">5</span>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Avg Speed (km/h)</label>
+              <div class="range-wrap">
+                <input type="range" id="p_speed" min="5" max="130" value="50" oninput="syncVal('p_speed','p_speed_v')">
+                <span class="range-val" id="p_speed_v">50</span>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Max Speed (km/h)</label>
+              <div class="range-wrap">
+                <input type="range" id="p_maxspeed" min="10" max="160" value="80" oninput="syncVal('p_maxspeed','p_maxspeed_v')">
+                <span class="range-val" id="p_maxspeed_v">80</span>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Fatigue Score</label>
+              <div class="range-wrap">
+                <input type="range" id="p_fatigue" min="0" max="100" value="30" oninput="syncVal('p_fatigue','p_fatigue_v','%')">
+                <span class="range-val" id="p_fatigue_v">30%</span>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Traffic Density</label>
+              <div class="range-wrap">
+                <input type="range" id="p_traffic" min="0" max="100" value="50" oninput="syncVal('p_traffic','p_traffic_v','%')">
+                <span class="range-val" id="p_traffic_v">50%</span>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Harsh Braking</label>
+              <div class="range-wrap">
+                <input type="range" id="p_brake" min="0" max="15" value="2" oninput="syncVal('p_brake','p_brake_v')">
+                <span class="range-val" id="p_brake_v">2</span>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Phone Usage Events</label>
+              <div class="range-wrap">
+                <input type="range" id="p_phone" min="0" max="10" value="0" oninput="syncVal('p_phone','p_phone_v')">
+                <span class="range-val" id="p_phone_v">0</span>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Maintenance Score</label>
+              <div class="range-wrap">
+                <input type="range" id="p_maint" min="0" max="100" value="80" oninput="syncVal('p_maint','p_maint_v','%')">
+                <span class="range-val" id="p_maint_v">80%</span>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Seatbelt</label>
+              <select class="form-select" id="p_seatbelt">
+                <option value="1">✅ Wearing</option><option value="0">❌ Not Wearing</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Trip Distance (km)</label>
+              <div class="range-wrap">
+                <input type="range" id="p_dist" min="1" max="150" value="15" oninput="syncVal('p_dist','p_dist_v')">
+                <span class="range-val" id="p_dist_v">15</span>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Vehicle Age (yrs)</label>
+              <div class="range-wrap">
+                <input type="range" id="p_vage" min="0" max="20" value="3" oninput="syncVal('p_vage','p_vage_v')">
+                <span class="range-val" id="p_vage_v">3</span>
+              </div>
+            </div>
+          </div>
+          <button class="predict-btn" onclick="runPrediction()" id="predictBtn">
+            🔮 Predict Driver Risk
+          </button>
+        </div>
+
+        <!-- Result Panel -->
+        <div id="resultPanel">
+          <div class="result-placeholder">
+            <div class="icon">🎯</div>
+            <div style="font-size:14px;font-weight:600">Configure parameters and predict</div>
+            <div style="font-size:12px">XGBoost + Neural Network + SHAP explainability</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ TAB: EXPLAINABILITY ══════════════════════════════ -->
+    <div class="tab-panel" id="tab-explainability">
+      <div class="chart-grid">
+        <div class="chart-card col-6">
+          <div class="chart-header">
+            <div class="chart-title">🧠 SHAP Feature Importance <span class="chart-badge badge-blue">mean |SHAP|</span></div>
+          </div>
+          <div class="chart-canvas-wrap"><canvas id="chartShap" height="300"></canvas></div>
+        </div>
+        <div class="chart-card col-6">
+          <div class="chart-header">
+            <div class="chart-title">📊 XGBoost Feature Importance <span class="chart-badge badge-green">gain</span></div>
+          </div>
+          <div class="chart-canvas-wrap"><canvas id="chartFI" height="300"></canvas></div>
+        </div>
+        <div class="chart-card col-12">
+          <div class="chart-header">
+            <div class="chart-title">📈 Model Comparison: XGBoost vs Neural Network <span class="chart-badge badge-blue">risk scores</span></div>
+          </div>
+          <div class="chart-canvas-wrap"><canvas id="chartModelComp" height="180"></canvas></div>
+        </div>
+      </div>
+      <!-- SHAP interpretation guide -->
+      <div class="chart-card" style="margin-top:0">
+        <div class="section-title">📖 SHAP Interpretation Guide</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
+          <div class="rec-item">🔴 <strong>Positive SHAP</strong> — Feature increases predicted risk. Driver with high fatigue pushes risk higher.</div>
+          <div class="rec-item">🟢 <strong>Negative SHAP</strong> — Feature decreases predicted risk. High experience reduces risk prediction.</div>
+          <div class="rec-item">📏 <strong>Magnitude</strong> — Larger |SHAP| = more influence on this prediction. Fatigue often dominates.</div>
+          <div class="rec-item">🎯 <strong>Base Value</strong> — Average model output over training data (<span id="baseVal" style="font-family:var(--font-mono)">—</span>). SHAP values shift predictions from this.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ TAB: SIMULATION ══════════════════════════════════ -->
+    <div class="tab-panel" id="tab-simulation">
+      <div class="mc-stats-grid">
+        <div class="mc-stat">
+          <div class="mc-stat-val" id="mcAvgRisk" style="color:var(--accent-blue)">—</div>
+          <div class="mc-stat-label">Avg Simulated Risk</div>
+        </div>
+        <div class="mc-stat">
+          <div class="mc-stat-val" id="mcP5" style="color:var(--accent-green)">—</div>
+          <div class="mc-stat-label">5th Percentile</div>
+        </div>
+        <div class="mc-stat">
+          <div class="mc-stat-val" id="mcP95" style="color:var(--accent-red)">—</div>
+          <div class="mc-stat-label">95th Percentile</div>
+        </div>
+        <div class="mc-stat">
+          <div class="mc-stat-val" id="mcHighPct" style="color:var(--accent-orange)">—%</div>
+          <div class="mc-stat-label">High Risk Simulations</div>
+        </div>
+      </div>
+      <div class="chart-grid">
+        <div class="chart-card col-8">
+          <div class="chart-header">
+            <div class="chart-title">⚡ Monte Carlo Risk Distribution <span class="chart-badge badge-blue">1000 simulations</span></div>
+          </div>
+          <div class="chart-canvas-wrap"><canvas id="chartMC" height="280"></canvas></div>
+        </div>
+        <div class="chart-card col-4">
+          <div class="chart-header">
+            <div class="chart-title">📉 Risk Confidence Bands</div>
+          </div>
+          <div class="chart-canvas-wrap"><canvas id="chartMCBand" height="280"></canvas></div>
+        </div>
+      </div>
+      <div class="chart-card">
+        <div class="section-title">🔬 About Monte Carlo Simulation</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;font-size:12px;color:var(--text-secondary)">
+          <div class="rec-item">🎲 <strong>1,000 simulations</strong> run by perturbing key input features (speed, fatigue, traffic) with Gaussian noise (σ=10%).</div>
+          <div class="rec-item">📊 Results show the <strong>distribution of possible risk outcomes</strong> given real-world input variability.</div>
+          <div class="rec-item">🏔️ <strong>Confidence bands</strong> (5th–95th percentile) quantify uncertainty in risk predictions.</div>
+          <div class="rec-item">⚡ Useful for <strong>fleet-level planning</strong>: estimating the % of trips likely to be high-risk under given conditions.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ TAB: ROUTES ══════════════════════════════════════ -->
+    <div class="tab-panel" id="tab-routes">
+      <div class="route-layout">
+        <div>
+          <div class="chart-card" style="margin-bottom:16px">
+            <div class="section-title">⚙️ Route Parameters</div>
+            <div style="display:flex;flex-direction:column;gap:12px">
+              <div class="form-group">
+                <label class="form-label">Start Node</label>
+                <select class="form-select" id="r_start">
+                  <option value="A">A — Central Hub</option>
+                  <option value="B">B — North Gate</option>
+                  <option value="E">E — West Cross</option>
+                  <option value="D">D — South Terminal</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">End Node</label>
+                <select class="form-select" id="r_end">
+                  <option value="J">J — Suburb North</option>
+                  <option value="F">F — Airport Road</option>
+                  <option value="C">C — East Junction</option>
+                  <option value="G">G — Market Square</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Weather</label>
+                <select class="form-select" id="r_weather">
+                  <option>Clear</option><option>Cloudy</option><option>Rainy</option><option>Foggy</option><option>Stormy</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Time of Day</label>
+                <select class="form-select" id="r_time">
+                  <option>Morning</option><option>Afternoon</option><option>Evening</option><option>Night</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Traffic Density</label>
+                <div class="range-wrap">
+                  <input type="range" id="r_traffic" min="0" max="100" value="50" oninput="syncVal('r_traffic','r_traffic_v','%')">
+                  <span class="range-val" id="r_traffic_v">50%</span>
+                </div>
+              </div>
+              <button class="predict-btn" style="margin-top:4px" onclick="runRouteOpt()">🗺️ Optimize Routes</button>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="chart-card" style="margin-bottom:16px">
+            <div class="chart-header">
+              <div class="chart-title">🗺️ Road Network Visualization</div>
+            </div>
+            <canvas id="routeCanvas" height="340" style="width:100%"></canvas>
+          </div>
+          <div class="route-comparison" id="routeComparison" style="display:none">
+            <div class="route-card safe">
+              <div class="route-card-title" style="color:var(--accent-green)">🛡️ Safest Route</div>
+              <div id="safeStats"></div>
+            </div>
+            <div class="route-card fast">
+              <div class="route-card-title" style="color:var(--accent-blue)">⚡ Fastest Route</div>
+              <div id="fastStats"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ TAB: DRIVERS ═════════════════════════════════════ -->
+    <div class="tab-panel" id="tab-drivers">
+      <div class="chart-grid">
+        <div class="chart-card col-12">
+          <div class="chart-header">
+            <div class="chart-title">👥 Top 10 Highest-Risk Drivers</div>
+          </div>
+          <div class="chart-canvas-wrap"><canvas id="chartTopDrivers" height="220"></canvas></div>
+        </div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header">
+          <div class="chart-title">📋 Driver Risk Leaderboard</div>
+          <span class="chart-badge badge-red">High risk first</span>
+        </div>
+        <div class="data-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th><th>Driver ID</th><th>Sessions</th>
+                <th>Avg Risk Score</th><th>Risk Level</th><th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="driverTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ TAB: MODELS ══════════════════════════════════════ -->
+    <div class="tab-panel" id="tab-models">
+      <div class="chart-grid">
+        <div class="chart-card col-4">
+          <div class="section-title">🤖 XGBoost Regressor</div>
+          <div class="metric-row"><span class="metric-key">RMSE</span><span class="metric-val" id="m_xgb_rmse" style="color:var(--accent-blue)">—</span></div>
+          <div class="metric-row"><span class="metric-key">R² Score</span><span class="metric-val" id="m_xgb_r2" style="color:var(--accent-green)">—</span></div>
+          <div class="metric-row"><span class="metric-key">Training Samples</span><span class="metric-val" id="m_n_train">—</span></div>
+          <div class="metric-row"><span class="metric-key">Test Samples</span><span class="metric-val" id="m_n_test">—</span></div>
+          <div style="margin-top:16px;font-size:11px;color:var(--text-muted)">Gradient boosting ensemble with 300 trees, early stopping, colsample=0.8</div>
+        </div>
+        <div class="chart-card col-4">
+          <div class="section-title">🎯 XGBoost Classifier</div>
+          <div class="metric-row"><span class="metric-key">ROC-AUC</span><span class="metric-val" id="m_clf_auc" style="color:var(--accent-purple)">—</span></div>
+          <div class="metric-row"><span class="metric-key">Task</span><span class="metric-val">Binary Incident</span></div>
+          <div class="metric-row"><span class="metric-key">Imbalance</span><span class="metric-val">Handled (scale_pos)</span></div>
+          <div class="metric-row"><span class="metric-key">Eval Metric</span><span class="metric-val">Log Loss</span></div>
+          <div style="margin-top:16px;font-size:11px;color:var(--text-muted)">Binary classification for incident prediction with class weight balancing</div>
+        </div>
+        <div class="chart-card col-4">
+          <div class="section-title">🧠 Neural Network (MLP)</div>
+          <div class="metric-row"><span class="metric-key">RMSE</span><span class="metric-val" id="m_nn_rmse" style="color:var(--accent-cyan)">—</span></div>
+          <div class="metric-row"><span class="metric-key">R² Score</span><span class="metric-val" id="m_nn_r2" style="color:var(--accent-blue)">—</span></div>
+          <div class="metric-row"><span class="metric-key">Architecture</span><span class="metric-val">128→64→32</span></div>
+          <div class="metric-row"><span class="metric-key">Activation</span><span class="metric-val">ReLU + Adam</span></div>
+          <div style="margin-top:16px;font-size:11px;color:var(--text-muted)">MLPRegressor with early stopping, validation fraction 10%, L2 regularization</div>
+        </div>
+        <div class="chart-card col-12">
+          <div class="section-title">📐 Features Used (25 total)</div>
+          <div id="featureList" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ TAB: HISTORY ═════════════════════════════════════ -->
+    <div class="tab-panel" id="tab-history">
+      <div class="chart-card">
+        <div class="chart-header">
+          <div class="chart-title">📋 Live Prediction Log</div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <span class="chart-badge badge-blue">Persisted in DB</span>
+            <a href="/api/export/csv" download="driver_risk_export.csv"
+               style="display:flex;align-items:center;gap:5px;padding:5px 12px;border-radius:6px;border:1px solid var(--accent-green);background:var(--glow-green);color:var(--accent-green);font-size:11px;font-weight:700;text-decoration:none;transition:all 0.2s"
+               onmouseover="this.style.background='var(--accent-green)';this.style.color='white'"
+               onmouseout="this.style.background='var(--glow-green)';this.style.color='var(--accent-green)'">
+              ⬇ Export CSV
+            </a>
+          </div>
+        </div>
+        <div class="data-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th><th>Time</th><th>Risk Score</th>
+                <th>Risk Label</th><th>Incident Prob %</th><th>Top Factor</th>
+              </tr>
+            </thead>
+            <tbody id="historyTable"></tbody>
+          </table>
+        </div>
+        <div id="historyEmpty" style="text-align:center;padding:40px;color:var(--text-muted);font-size:13px;display:none">
+          No predictions yet. Go to <strong>Predict Risk</strong> tab to generate predictions.
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</main>
+
+<script>
+/* ══ GLOBALS ══════════════════════════════════════════════════════ */
+let dashData = null;
+let charts = {};
+const CHART_FONT = "'Inter', sans-serif";
+
+function getCSSVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+/* ══ CLOCK ════════════════════════════════════════════════════════ */
+function updateClock() {
+  const now = new Date();
+  const d = now.toLocaleDateString('en-US', {month:'short', day:'2-digit', year:'numeric'});
+  const t = now.toLocaleTimeString('en-US', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+  document.getElementById('liveClock').textContent = `${d} · ${t}`;
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+/* ══ THEME ════════════════════════════════════════════════════════ */
+const savedTheme = localStorage.getItem('driveTheme') || 'dark';
+document.documentElement.setAttribute('data-theme', savedTheme);
+document.getElementById('themeToggle').textContent = savedTheme === 'dark' ? '🌙' : '☀️';
+
+function toggleTheme() {
+  const curr = document.documentElement.getAttribute('data-theme');
+  const next = curr === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  localStorage.setItem('driveTheme', next);
+  document.getElementById('themeToggle').textContent = next === 'dark' ? '🌙' : '☀️';
+  // Redraw charts with new colors
+  if (dashData) renderAllCharts(dashData);
+}
+
+/* ══ NAV ══════════════════════════════════════════════════════════ */
+const TAB_TITLES = {
+  overview: 'Dashboard Overview', predict: 'Predict Driver Risk',
+  explainability: 'Explainability (SHAP)', simulation: 'Monte Carlo Simulation',
+  routes: 'Route Optimization', drivers: 'Driver Analysis',
+  models: 'Model Metrics', history: 'Prediction Log'
+};
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  event.currentTarget.classList.add('active');
+  document.getElementById('pageTitle').textContent = TAB_TITLES[tab] || tab;
+
+  if (tab === 'history') loadHistory();
+  if (tab === 'routes') drawBaseNetwork();
+}
+
+/* ══ RANGE SYNC ═══════════════════════════════════════════════════ */
+function syncVal(inputId, displayId, suffix='') {
+  document.getElementById(displayId).textContent = document.getElementById(inputId).value + suffix;
+}
+
+/* ══ CHART HELPERS ════════════════════════════════════════════════ */
+function mkChart(id, config) {
+  if (charts[id]) { charts[id].destroy(); }
+  const ctx = document.getElementById(id);
+  if (!ctx) return;
+  charts[id] = new Chart(ctx.getContext('2d'), config);
+  return charts[id];
+}
+
+function chartColors() {
+  return {
+    text: getCSSVar('--text-primary'),
+    subtext: getCSSVar('--text-secondary'),
+    muted: getCSSVar('--text-muted'),
+    grid: getCSSVar('--border'),
+    blue: getCSSVar('--accent-blue'),
+    green: getCSSVar('--accent-green'),
+    red: getCSSVar('--accent-red'),
+    yellow: getCSSVar('--accent-yellow'),
+    purple: getCSSVar('--accent-purple'),
+    cyan: getCSSVar('--accent-cyan'),
+    orange: getCSSVar('--accent-orange'),
+  };
+}
+
+function baseAxis(c) {
+  return {
+    ticks: { color: c.subtext, font: { family: CHART_FONT, size: 11 } },
+    grid: { color: c.grid + '60' },
+    border: { color: 'transparent' }
+  };
+}
+
+/* ══ LOAD DASHBOARD DATA ══════════════════════════════════════════ */
+async function loadDashboard() {
+  const icon = document.getElementById('refreshIcon');
+  icon.style.display = 'inline-block';
+  icon.classList.add && (icon.style.animation = 'spin 0.6s linear infinite');
+
+  try {
+    const res = await fetch('/api/dashboard');
+    dashData = await res.json();
+    populateKPIs(dashData);
+    renderAllCharts(dashData);
+    populateModels(dashData.model_metrics);
+    populateDriverTable(dashData.top_risky_drivers);
+    if (document.getElementById('tab-history').classList.contains('active')) loadHistory();
+  } catch(e) {
+    console.error('Dashboard load error:', e);
+  }
+  icon.style.animation = '';
+}
+
+/* ══ KPIs ═════════════════════════════════════════════════════════ */
+function populateKPIs(d) {
+  animNum('kpiTotal', d.total_sessions);
+  document.getElementById('kpiAvgRisk').textContent = d.avg_risk.toFixed(3);
+  animNum('kpiHighRisk', d.high_risk_count);
+  document.getElementById('kpiIncidentRate').textContent = d.incident_rate + '%';
+  const safe = d.risk_distribution['Low'] || 0;
+  animNum('kpiSafe', safe);
+  document.getElementById('kpiAuc').textContent = d.model_metrics?.xgb_classifier?.auc || '—';
+  if (d.model_metrics?.shap_base_value)
+    document.getElementById('baseVal').textContent = d.model_metrics.shap_base_value.toFixed(4);
+}
+
+function animNum(id, target) {
+  const el = document.getElementById(id);
+  let start = 0; const dur = 1200;
+  const startTime = performance.now();
+  function step(now) {
+    const p = Math.min((now - startTime) / dur, 1);
+    el.textContent = Math.round(p * target).toLocaleString();
+    if (p < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+/* ══ RENDER ALL CHARTS ════════════════════════════════════════════ */
+function renderAllCharts(d) {
+  const c = chartColors();
+
+  // 1. Risk Distribution Donut
+  const rd = d.risk_distribution || {};
+  mkChart('chartRiskDist', {
+    type: 'doughnut',
+    data: {
+      labels: ['Low Risk', 'Medium Risk', 'High Risk'],
+      datasets: [{
+        data: [rd.Low||0, rd.Medium||0, rd.High||0],
+        backgroundColor: [c.green+'cc', c.yellow+'cc', c.red+'cc'],
+        borderColor: [c.green, c.yellow, c.red],
+        borderWidth: 2, hoverOffset: 8
+      }]
+    },
+    options: {
+      cutout: '65%', responsive: true,
+      plugins: {
+        legend: { position: 'bottom', labels: { color: c.subtext, font:{size:11}, padding:12 } },
+        tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${ctx.raw.toLocaleString()}` } }
+      }
+    }
+  });
+
+  // 2. Vehicle Risk Bar
+  const vb = d.vehicle_breakdown || [];
+  mkChart('chartVehicle', {
+    type: 'bar',
+    data: {
+      labels: vb.map(v=>v.vehicle),
+      datasets: [{
+        label: 'Avg Risk Score',
+        data: vb.map(v=>v.avg_risk),
+        backgroundColor: [c.blue+'99',c.purple+'99',c.cyan+'99',c.orange+'99',c.green+'99'],
+        borderColor: [c.blue,c.purple,c.cyan,c.orange,c.green],
+        borderWidth: 2, borderRadius: 6
+      }]
+    },
+    options: {
+      responsive:true, plugins:{legend:{display:false}},
+      scales:{x:{...baseAxis(c)}, y:{...baseAxis(c), min:0, max:0.7}}
+    }
+  });
+
+  // 3. Weather Impact
+  const wi = d.weather_impact || [];
+  const wOrder = ['Clear','Cloudy','Rainy','Foggy','Stormy'];
+  const wSorted = wOrder.map(w=>wi.find(x=>x.weather===w)).filter(Boolean);
+  mkChart('chartWeather', {
+    type: 'radar',
+    data: {
+      labels: wSorted.map(w=>w.weather),
+      datasets: [{
+        label: 'Avg Risk',
+        data: wSorted.map(w=>w.avg_risk),
+        backgroundColor: c.red + '20',
+        borderColor: c.red, pointBackgroundColor: c.red,
+        borderWidth: 2, pointRadius: 4
+      }]
+    },
+    options: {
+      responsive:true,
+      scales: { r: { ticks: {color:c.subtext, backdropColor:'transparent', font:{size:10}},
+                      grid:{color:c.grid}, pointLabels:{color:c.subtext,font:{size:11}} } },
+      plugins: { legend:{display:false} }
+    }
+  });
+
+  // 4. Time of Day
+  const ti = d.time_impact || [];
+  const tOrder = ['Morning','Afternoon','Evening','Night'];
+  const tSorted = tOrder.map(t=>ti.find(x=>x.time===t)).filter(Boolean);
+  mkChart('chartTime', {
+    type: 'line',
+    data: {
+      labels: tSorted.map(t=>t.time),
+      datasets: [{
+        label: 'Avg Risk Score', data: tSorted.map(t=>t.avg_risk),
+        borderColor: c.purple, backgroundColor: c.purple+'20',
+        fill:true, tension:0.4, pointBackgroundColor:c.purple, pointRadius:6, borderWidth:2
+      }]
+    },
+    options: {
+      responsive:true, plugins:{legend:{display:false}},
+      scales:{x:{...baseAxis(c)}, y:{...baseAxis(c), min:0.2, max:0.6}}
+    }
+  });
+
+  // 5. Speed Risk
+  const sr = d.speed_risk || [];
+  const sOrder = ['<30','30-60','60-90','90+'];
+  const sSorted = sOrder.map(s=>sr.find(x=>x.bin===s)).filter(Boolean);
+  mkChart('chartSpeed', {
+    type: 'bar',
+    data: {
+      labels: sSorted.map(s=>s.bin + ' km/h'),
+      datasets: [{
+        label: 'Avg Risk', data: sSorted.map(s=>s.avg_risk),
+        backgroundColor: [c.green+'99',c.yellow+'99',c.orange+'99',c.red+'99'],
+        borderColor: [c.green,c.yellow,c.orange,c.red],
+        borderWidth:2, borderRadius:6
+      }]
+    },
+    options: {
+      responsive:true, plugins:{legend:{display:false}},
+      scales:{x:{...baseAxis(c)}, y:{...baseAxis(c), min:0.2}}
+    }
+  });
+
+  // 6. Road Type
+  const ri = d.road_impact || [];
+  mkChart('chartRoad', {
+    type: 'polarArea',
+    data: {
+      labels: ri.map(r=>r.road),
+      datasets: [{
+        data: ri.map(r=>r.avg_risk),
+        backgroundColor: [c.blue+'55',c.red+'55',c.green+'55',c.orange+'55'],
+        borderColor: [c.blue,c.red,c.green,c.orange], borderWidth:2
+      }]
+    },
+    options: {
+      responsive:true,
+      scales:{ r:{ ticks:{display:false}, grid:{color:c.grid} } },
+      plugins:{legend:{position:'bottom', labels:{color:c.subtext, font:{size:11}}}}
+    }
+  });
+
+  // 7. Top Risky Drivers
+  const dr = (d.top_risky_drivers||[]).slice(0,8);
+  mkChart('chartDrivers', {
+    type: 'bar',
+    data: {
+      labels: dr.map(d=>d.driver),
+      datasets: [{
+        label: 'Avg Risk', data: dr.map(d=>d.avg_risk),
+        backgroundColor: c.red+'99', borderColor: c.red,
+        borderWidth:1.5, borderRadius:4
+      }]
+    },
+    options: {
+      indexAxis:'y', responsive:true, plugins:{legend:{display:false}},
+      scales:{x:{...baseAxis(c), min:0}, y:{...baseAxis(c), ticks:{font:{size:10}}}}
+    }
+  });
+
+  // 8. SHAP Importance
+  const si = d.shap_importance || [];
+  mkChart('chartShap', {
+    type: 'bar',
+    data: {
+      labels: si.map(s=>s.feature.replace(/_/g,' ')),
+      datasets: [{
+        label: 'Mean |SHAP|', data: si.map(s=>s.mean_shap),
+        backgroundColor: c.purple+'99', borderColor:c.purple,
+        borderWidth:1.5, borderRadius:4
+      }]
+    },
+    options: {
+      indexAxis:'y', responsive:true, plugins:{legend:{display:false}},
+      scales:{x:{...baseAxis(c)}, y:{...baseAxis(c), ticks:{font:{size:10}}}}
+    }
+  });
+
+  // 9. Feature Importance
+  const fi = d.feature_importance || [];
+  mkChart('chartFI', {
+    type: 'bar',
+    data: {
+      labels: fi.map(f=>f.feature.replace(/_/g,' ')),
+      datasets: [{
+        label: 'Importance', data: fi.map(f=>f.importance),
+        backgroundColor: c.cyan+'99', borderColor:c.cyan,
+        borderWidth:1.5, borderRadius:4
+      }]
+    },
+    options: {
+      indexAxis:'y', responsive:true, plugins:{legend:{display:false}},
+      scales:{x:{...baseAxis(c)}, y:{...baseAxis(c), ticks:{font:{size:10}}}}
+    }
+  });
+
+  // 10. Model Comparison Line
+  const mc = (d.mc_simulation||[]).slice(0,100);
+  mkChart('chartModelComp', {
+    type: 'line',
+    data: {
+      labels: mc.map((_,i)=>i+1),
+      datasets: [
+        { label:'XGBoost Risk', data:mc.map(m=>m.mean_risk), borderColor:c.blue, backgroundColor:c.blue+'15', fill:true, tension:0.4, borderWidth:2, pointRadius:0 },
+        { label:'Upper Band (P95)', data:mc.map(m=>m.p95_risk), borderColor:c.red+'80', borderDash:[4,4], fill:false, tension:0.4, borderWidth:1.5, pointRadius:0 },
+        { label:'Lower Band (P5)', data:mc.map(m=>m.p5_risk), borderColor:c.green+'80', borderDash:[4,4], fill:false, tension:0.4, borderWidth:1.5, pointRadius:0 }
+      ]
+    },
+    options: {
+      responsive:true,
+      plugins:{legend:{position:'top', labels:{color:c.subtext, font:{size:11}}}},
+      scales:{x:{...baseAxis(c), ticks:{display:false}}, y:{...baseAxis(c), min:0, max:0.8}}
+    }
+  });
+
+  // 11. MC Distribution histogram-style
+  const mcRisks = mc.map(m=>m.mean_risk);
+  const bins = 20;
+  const minR = Math.min(...mcRisks), maxR = Math.max(...mcRisks);
+  const binSize = (maxR - minR) / bins;
+  const histogram = Array(bins).fill(0);
+  mcRisks.forEach(r => { const idx = Math.min(Math.floor((r-minR)/binSize), bins-1); histogram[idx]++; });
+  const binLabels = histogram.map((_,i) => (minR + i*binSize).toFixed(2));
+  mkChart('chartMC', {
+    type:'bar',
+    data:{
+      labels:binLabels,
+      datasets:[{ label:'Simulation Count', data:histogram,
+        backgroundColor:c.blue+'66', borderColor:c.blue, borderWidth:1.5, borderRadius:3 }]
+    },
+    options:{
+      responsive:true, plugins:{legend:{display:false}},
+      scales:{x:{...baseAxis(c), title:{display:true,text:'Risk Score',color:c.muted,font:{size:11}}},
+              y:{...baseAxis(c), title:{display:true,text:'Count',color:c.muted,font:{size:11}}}}
+    }
+  });
+
+  // 12. MC Confidence band
+  mkChart('chartMCBand', {
+    type:'line',
+    data:{
+      labels:mc.slice(0,50).map((_,i)=>i+1),
+      datasets:[
+        {label:'P95', data:mc.slice(0,50).map(m=>m.p95_risk), borderColor:c.red, fill:'+1', tension:0.4, borderWidth:1.5, pointRadius:0, backgroundColor:c.red+'20'},
+        {label:'Mean', data:mc.slice(0,50).map(m=>m.mean_risk), borderColor:c.blue, borderWidth:2, tension:0.4, pointRadius:0, fill:false},
+        {label:'P5', data:mc.slice(0,50).map(m=>m.p5_risk), borderColor:c.green, fill:false, tension:0.4, borderWidth:1.5, pointRadius:0}
+      ]
+    },
+    options:{
+      responsive:true,
+      plugins:{legend:{position:'bottom',labels:{color:c.subtext,font:{size:10}}}},
+      scales:{x:{...baseAxis(c),ticks:{display:false}}, y:{...baseAxis(c),min:0,max:0.8}}
+    }
+  });
+
+  // 13. Top Drivers Full
+  mkChart('chartTopDrivers', {
+    type:'bar',
+    data:{
+      labels: (d.top_risky_drivers||[]).map(dr=>dr.driver),
+      datasets:[{
+        label:'Avg Risk Score',
+        data:(d.top_risky_drivers||[]).map(dr=>dr.avg_risk),
+        backgroundColor:c.red+'88', borderColor:c.red, borderWidth:2, borderRadius:6
+      }]
+    },
+    options:{
+      responsive:true, plugins:{legend:{display:false}},
+      scales:{x:{...baseAxis(c)}, y:{...baseAxis(c), min:0, max:0.7}}
+    }
+  });
+
+  // MC Stats
+  if (mc.length > 0) {
+    const allMeans = mc.map(m=>m.mean_risk);
+    const allP95 = mc.map(m=>m.p95_risk);
+    const allP5 = mc.map(m=>m.p5_risk);
+    const allHP = mc.map(m=>m.high_risk_pct);
+    document.getElementById('mcAvgRisk').textContent = (allMeans.reduce((a,b)=>a+b,0)/allMeans.length).toFixed(3);
+    document.getElementById('mcP5').textContent = (allP5.reduce((a,b)=>a+b,0)/allP5.length).toFixed(3);
+    document.getElementById('mcP95').textContent = (allP95.reduce((a,b)=>a+b,0)/allP95.length).toFixed(3);
+    document.getElementById('mcHighPct').textContent = (allHP.reduce((a,b)=>a+b,0)/allHP.length).toFixed(1) + '%';
+  }
+}
+
+/* ══ DRIVER TABLE ═════════════════════════════════════════════════ */
+function populateDriverTable(drivers) {
+  const tb = document.getElementById('driverTable');
+  if (!tb) return;
+  tb.innerHTML = (drivers||[]).map((d,i) => {
+    const cls = d.avg_risk > 0.55 ? 'badge-risk-high' : d.avg_risk > 0.35 ? 'badge-risk-med' : 'badge-risk-low';
+    const label = d.avg_risk > 0.55 ? 'High' : d.avg_risk > 0.35 ? 'Medium' : 'Low';
+    const status = d.avg_risk > 0.55 ? '🔴 Monitor' : d.avg_risk > 0.35 ? '🟡 Watch' : '🟢 Safe';
+    return `<tr>
+      <td style="color:var(--text-muted)">${i+1}</td>
+      <td style="font-family:var(--font-mono);color:var(--accent-cyan)">${d.driver}</td>
+      <td>${d.sessions}</td>
+      <td style="font-family:var(--font-mono);font-weight:700;color:${d.avg_risk>0.55?'var(--accent-red)':d.avg_risk>0.35?'var(--accent-yellow)':'var(--accent-green)'}">${d.avg_risk.toFixed(4)}</td>
+      <td><span class="badge ${cls}">${label}</span></td>
+      <td>${status}</td>
+    </tr>`;
+  }).join('');
+}
+
+/* ══ MODEL METRICS ════════════════════════════════════════════════ */
+function populateModels(m) {
+  if (!m) return;
+  document.getElementById('m_xgb_rmse').textContent = m.xgb_regressor?.rmse || '—';
+  document.getElementById('m_xgb_r2').textContent = m.xgb_regressor?.r2 || '—';
+  document.getElementById('m_clf_auc').textContent = m.xgb_classifier?.auc || '—';
+  document.getElementById('m_nn_rmse').textContent = m.nn_regressor?.rmse || '—';
+  document.getElementById('m_nn_r2').textContent = m.nn_regressor?.r2 || '—';
+  document.getElementById('m_n_train').textContent = (m.n_train||'—').toLocaleString();
+  document.getElementById('m_n_test').textContent = (m.n_test||'—').toLocaleString();
+
+  const fl = document.getElementById('featureList');
+  if (fl && m.features) {
+    fl.innerHTML = m.features.map(f=>`<span style="background:var(--bg-input);border:1px solid var(--border);border-radius:20px;padding:3px 10px;font-size:11px;color:var(--text-secondary)">${f.replace(/_/g,' ')}</span>`).join('');
+  }
+}
+
+/* ══ PREDICTION ═══════════════════════════════════════════════════ */
+async function runPrediction() {
+  const btn = document.getElementById('predictBtn');
+  btn.disabled = true;
+  document.getElementById('loadingOverlay').classList.add('show');
+
+  const payload = {
+    vehicle_type: document.getElementById('p_vehicle').value,
+    weather: document.getElementById('p_weather').value,
+    time_of_day: document.getElementById('p_time').value,
+    road_type: document.getElementById('p_road').value,
+    driver_age: +document.getElementById('p_age').value,
+    experience_years: +document.getElementById('p_exp').value,
+    avg_speed_kmh: +document.getElementById('p_speed').value,
+    max_speed_kmh: +document.getElementById('p_maxspeed').value,
+    fatigue_score: +document.getElementById('p_fatigue').value / 100,
+    traffic_density: +document.getElementById('p_traffic').value / 100,
+    harsh_braking_events: +document.getElementById('p_brake').value,
+    phone_usage_events: +document.getElementById('p_phone').value,
+    maintenance_score: +document.getElementById('p_maint').value / 100,
+    seatbelt_compliance: +document.getElementById('p_seatbelt').value,
+    trip_distance_km: +document.getElementById('p_dist').value,
+    vehicle_age_years: +document.getElementById('p_vage').value,
+  };
+
+  try {
+    const res = await fetch('/api/predict', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(payload)
+    });
+    const result = await res.json();
+    if (result.error) throw new Error(result.error);
+    renderPredictionResult(result);
+  } catch(e) {
+    alert('Prediction error: ' + e.message);
+  }
+
+  document.getElementById('loadingOverlay').classList.remove('show');
+  btn.disabled = false;
+}
+
+function renderPredictionResult(r) {
+  const c = chartColors();
+  const riskColor = r.risk_label === 'High' ? c.red : r.risk_label === 'Medium' ? c.yellow : c.green;
+  const levelClass = r.risk_label === 'High' ? 'level-high' : r.risk_label === 'Medium' ? 'level-medium' : 'level-low';
+  const riskPct = Math.round(r.risk_score * 100);
+
+  // SHAP bars
+  const maxShap = Math.max(...r.shap_explanation.map(s=>Math.abs(s.shap_value)));
+  const shapHTML = r.shap_explanation.map(s=>{
+    const pct = (Math.abs(s.shap_value)/maxShap*100).toFixed(1);
+    const col = s.shap_value > 0 ? c.red : c.green;
+    return `<div class="shap-item">
+      <div class="shap-feat" title="${s.feature}">${s.feature.replace(/_/g,' ')}</div>
+      <div class="shap-bar-track"><div class="shap-bar" style="width:${pct}%;background:${col}"></div></div>
+      <div class="shap-val" style="color:${col}">${s.shap_value > 0?'+':''}${s.shap_value.toFixed(4)}</div>
+    </div>`;
+  }).join('');
+
+  // Recommendations
+  const recsHTML = r.recommendations.map(rec=>`<div class="rec-item">${rec}</div>`).join('');
+
+  // Route brief
+  const route = r.route_optimization;
+  const safeRoute = route?.safest_route;
+  const fastRoute = route?.fastest_route;
+
+  document.getElementById('resultPanel').innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <!-- Risk Meter -->
+      <div class="risk-meter">
+        <div style="margin-bottom:8px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:1px;color:var(--text-muted)">Risk Assessment</div>
+        <div style="display:flex;align-items:center;justify-content:center;gap:32px;flex-wrap:wrap">
+          <div>
+            <div class="risk-score-label" style="color:${riskColor}">${r.risk_score.toFixed(4)}</div>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:2px">XGBoost Risk</div>
+            <div class="risk-level-badge ${levelClass}" style="margin-top:6px">${r.risk_label} Risk</div>
+          </div>
+          <div>
+            <div style="width:120px;height:120px;position:relative;margin:0 auto">
+              <canvas id="gaugeChart"></canvas>
+            </div>
+          </div>
+          <div>
+            <div class="risk-score-label" style="color:var(--accent-purple)">${r.incident_probability.toFixed(1)}%</div>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:2px">Incident Probability</div>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:4px">NN: ${r.nn_risk_score.toFixed(4)}</div>
+          </div>
+        </div>
+        <div style="margin-top:12px">
+          <div style="height:8px;background:var(--bg-input);border-radius:4px;overflow:hidden">
+            <div style="height:100%;width:${riskPct}%;background:linear-gradient(90deg,var(--accent-green),var(--accent-yellow),var(--accent-red));border-radius:4px;transition:width 1s ease"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text-muted);margin-top:4px">
+            <span>0 (Safe)</span><span>0.5</span><span>1 (Critical)</span>
+          </div>
+        </div>
+        ${!r.model_agreement ? '<div style="margin-top:10px;font-size:11px;background:rgba(245,158,11,0.1);border:1px solid var(--accent-yellow);border-radius:6px;padding:6px 10px;color:var(--accent-yellow)">⚠️ XGBoost and Neural Network predictions differ significantly — review manually.</div>' : ''}
+      </div>
+
+      <!-- SHAP Explanation -->
+      <div class="chart-card" style="padding:16px">
+        <div class="section-title">🧠 SHAP Explanation — Top Factors</div>
+        <div class="shap-list">${shapHTML}</div>
+      </div>
+
+      <!-- Recommendations -->
+      <div class="chart-card" style="padding:16px">
+        <div class="section-title">💡 Recommendations</div>
+        <div class="rec-list">${recsHTML}</div>
+      </div>
+
+      <!-- Route Brief -->
+      ${safeRoute ? `<div class="chart-card" style="padding:16px">
+        <div class="section-title">🗺️ Route Recommendation</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px">
+          <div style="padding:10px;background:var(--glow-green);border:1px solid var(--accent-green);border-radius:8px">
+            <div style="font-weight:700;color:var(--accent-green);margin-bottom:6px">🛡️ Safest: ${safeRoute.path?.join(' → ')}</div>
+            <div style="color:var(--text-muted)">${safeRoute.total_distance_km} km · ${safeRoute.estimated_time_min} min</div>
+          </div>
+          <div style="padding:10px;background:var(--glow-blue);border:1px solid var(--accent-blue);border-radius:8px">
+            <div style="font-weight:700;color:var(--accent-blue);margin-bottom:6px">⚡ Fastest: ${fastRoute.path?.join(' → ')}</div>
+            <div style="color:var(--text-muted)">${fastRoute.total_distance_km} km · ${fastRoute.estimated_time_min} min</div>
+          </div>
+        </div>
+      </div>` : ''}
+    </div>`;
+
+  // Gauge chart
+  mkChart('gaugeChart', {
+    type:'doughnut',
+    data:{
+      datasets:[{
+        data:[r.risk_score, 1-r.risk_score],
+        backgroundColor:[riskColor, getCSSVar('--bg-input')],
+        borderWidth:0, circumference:270, rotation:-135
+      }]
+    },
+    options:{ cutout:'75%', plugins:{legend:{display:false},tooltip:{enabled:false}} }
+  });
+}
+
+/* ══ ROUTE OPTIMIZER ══════════════════════════════════════════════ */
+let routeData = null;
+
+function drawBaseNetwork(data) {
+  const canvas = document.getElementById('routeCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.offsetWidth || 700;
+  const H = 340;
+  canvas.width = W; canvas.height = H;
+
+  const c = chartColors();
+  ctx.clearRect(0,0,W,H);
+
+  if (!data) {
+    ctx.fillStyle = getCSSVar('--text-muted');
+    ctx.font = '13px Inter'; ctx.textAlign = 'center';
+    ctx.fillText('Click "Optimize Routes" to visualize the road network', W/2, H/2);
+    return;
+  }
+
+  // Map lat/lng to canvas coords
+  const nodes = {};
+  const allLat = data.network_nodes.map(n=>n.lat);
+  const allLng = data.network_nodes.map(n=>n.lng);
+  const minLat=Math.min(...allLat), maxLat=Math.max(...allLat);
+  const minLng=Math.min(...allLng), maxLng=Math.max(...allLng);
+  const pad = 60;
+
+  data.network_nodes.forEach(n=>{
+    nodes[n.id] = {
+      x: pad + (n.lng - minLng)/(maxLng-minLng) * (W-pad*2),
+      y: H - pad - (n.lat - minLat)/(maxLat-minLat) * (H-pad*2),
+      name: n.name, id: n.id
+    };
+  });
+
+  // Draw edges
+  data.network_edges.forEach(e=>{
+    const from = nodes[e.from]; const to = nodes[e.to];
+    if (!from||!to) return;
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y); ctx.lineTo(to.x, to.y);
+    const riskAlpha = Math.min(e.risk*2, 1);
+    ctx.strokeStyle = `rgba(100,120,180,0.3)`;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  });
+
+  // Draw routes
+  const drawPath = (path, color, width) => {
+    if (!path||path.length<2) return;
+    ctx.beginPath();
+    ctx.moveTo(nodes[path[0]].x, nodes[path[0]].y);
+    for (let i=1;i<path.length;i++) {
+      if (nodes[path[i]]) ctx.lineTo(nodes[path[i]].x, nodes[path[i]].y);
+    }
+    ctx.strokeStyle = color; ctx.lineWidth = width;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.setLineDash([]);
+    ctx.stroke();
+  };
+
+  drawPath(data.safest_route.path, getCSSVar('--accent-green'), 4);
+  drawPath(data.fastest_route.path, getCSSVar('--accent-blue'), 3);
+
+  // Draw nodes
+  Object.values(nodes).forEach(n=>{
+    const isOnSafe = data.safest_route.path.includes(n.id);
+    const isOnFast = data.fastest_route.path.includes(n.id);
+    const nodeColor = isOnSafe ? getCSSVar('--accent-green') : isOnFast ? getCSSVar('--accent-blue') : c.subtext;
+
+    ctx.beginPath(); ctx.arc(n.x, n.y, 10, 0, Math.PI*2);
+    ctx.fillStyle = getCSSVar('--bg-card'); ctx.fill();
+    ctx.strokeStyle = nodeColor; ctx.lineWidth = 2.5; ctx.stroke();
+
+    ctx.fillStyle = nodeColor; ctx.font = 'bold 9px Inter';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(n.id, n.x, n.y);
+
+    ctx.fillStyle = c.subtext; ctx.font = '9px Inter';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(n.name.split(' ')[0], n.x, n.y-12);
+  });
+
+  // Legend
+  ctx.font = '10px Inter'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  [[getCSSVar('--accent-green'), '🛡️ Safest Route'],
+   [getCSSVar('--accent-blue'), '⚡ Fastest Route']].forEach(([col,label], i) => {
+    ctx.strokeStyle = col; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(12, H-22+i*16); ctx.lineTo(32, H-22+i*16); ctx.stroke();
+    ctx.fillStyle = c.subtext; ctx.fillText(label, 36, H-22+i*16);
+  });
+}
+
+async function runRouteOpt() {
+  const payload = {
+    start: document.getElementById('r_start').value,
+    end: document.getElementById('r_end').value,
+    weather: document.getElementById('r_weather').value,
+    time_of_day: document.getElementById('r_time').value,
+    traffic: document.getElementById('r_traffic').value / 100
+  };
+  try {
+    const res = await fetch('/api/route',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    routeData = await res.json();
+    drawBaseNetwork(routeData);
+    renderRouteComparison(routeData);
+  } catch(e) { console.error(e); }
+}
+
+function renderRouteComparison(data) {
+  const comp = document.getElementById('routeComparison');
+  comp.style.display = 'grid';
+
+  const renderStats = (route, elId) => {
+    document.getElementById(elId).innerHTML = `
+      <div class="route-stat"><span class="route-stat-label">Total Distance</span><span class="route-stat-val">${route.total_distance_km} km</span></div>
+      <div class="route-stat"><span class="route-stat-label">Est. Time</span><span class="route-stat-val">${route.estimated_time_min} min</span></div>
+      <div class="route-stat"><span class="route-stat-label">Risk Score</span><span class="route-stat-val">${route.total_risk_score}</span></div>
+      <div class="route-path">${(route.path||[]).map(p=>`<span class="path-node">${p}</span>`).join('<span style="color:var(--text-muted);font-size:10px;align-self:center">→</span>')}</div>`;
+  };
+
+  renderStats(data.safest_route, 'safeStats');
+  renderStats(data.fastest_route, 'fastStats');
+}
+
+/* ══ HISTORY ══════════════════════════════════════════════════════ */
+async function loadHistory() {
+  try {
+    const res = await fetch('/api/live_predictions');
+    const rows = await res.json();
+    const tb = document.getElementById('historyTable');
+    const empty = document.getElementById('historyEmpty');
+    if (!rows.length) { tb.innerHTML=''; empty.style.display='block'; return; }
+    empty.style.display = 'none';
+    tb.innerHTML = rows.map((r,i)=>{
+      let shap='—';
+      try { const s=JSON.parse(r.shap_top_features||'[]'); shap=s[0]?.feature?.replace(/_/g,' ')||'—'; } catch(e){}
+      const cls = r.risk_label==='High'?'badge-risk-high':r.risk_label==='Medium'?'badge-risk-med':'badge-risk-low';
+      return `<tr>
+        <td style="color:var(--text-muted)">${i+1}</td>
+        <td style="font-size:11px;font-family:var(--font-mono)">${(r.created_at||'').substring(0,19)}</td>
+        <td style="font-family:var(--font-mono)">${r.predicted_risk?.toFixed(4)||'—'}</td>
+        <td><span class="badge ${cls}">${r.risk_label}</span></td>
+        <td style="font-family:var(--font-mono)">${r.incident_probability?.toFixed(1)||'—'}%</td>
+        <td style="color:var(--text-muted);font-size:11px">${shap}</td>
+      </tr>`;
+    }).join('');
+  } catch(e) { console.error(e); }
+}
+
+/* ══ INIT ═════════════════════════════════════════════════════════ */
+window.addEventListener('resize', () => { if(routeData) drawBaseNetwork(routeData); });
+loadDashboard();
+setInterval(loadDashboard, 60000); // Auto-refresh every 60s
+</script>
+</body>
+</html>
